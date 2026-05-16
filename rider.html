@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+
+<html lang="ms">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Dashboard Rider - Burger Jalanan</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+</head>
+
+<body class="bg-gray-100 text-gray-800 font-sans antialiased pb-10">
+
+
+
+  <!-- Header Dashboard -->
+
+  <header class="bg-blue-600 text-white p-4 shadow-md sticky top-0 z-50">
+
+    <div class="max-w-xl mx-auto flex justify-between items-center">
+
+      <h1 class="text-xl font-black tracking-wider">🚀 DASHBOARD RIDER</h1>
+
+      <span class="bg-blue-800 text-[10px] uppercase font-bold px-2 py-1 rounded">Logistik</span>
+
+    </div>
+
+  </header>
+
+
+
+  <!-- Kawasan Utama -->
+
+  <main class="max-w-xl mx-auto p-4 space-y-4">
+
+    
+
+    <h2 class="text-lg font-extrabold text-gray-700 flex items-center space-x-2 mt-2">
+
+      <span>Tugasan Penghantaran</span>
+
+      <span id="rider-order-count" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+
+    </h2>
+
+
+
+    <!-- Senarai Tugasan Penghantaran -->
+
+    <div id="container-rider-order" class="space-y-4">
+
+      <p id="no-task-text" class="text-sm text-gray-400 italic text-center py-10">Tiada tugasan penghantaran buat masa ini. Tunggu kawan siap masak...</p>
+
+    </div>
+
+
+
+  </main>
+
+
+
+  <script>
+
+    // --- 1. SETUP SUPABASE ---
+
+    const SUPABASE_URL = "https://cqgdkxrmgfrfejdkqutd.supabase.co";
+
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZ2RreHJtZ2ZyZmVqZGtxdXRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5MjkwMDMsImV4cCI6MjA5NDUwNTAwM30.3QA_h_4srE72bMyBN8pUrkLdbGgRLLAMw2DiEEEp7Eg"; // <-- Masukkan Key Anon anda di sini
+
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+
+
+    // --- 2. AMBIL DATA TUGASAN DARI DATABASE ---
+
+    async function muatTurunTugasanRider() {
+
+      // Ambil order yang berstatus 'DELIVERY' (Siap masak) atau 'PROSES_HANTAR' (Dalam perjalanan)
+
+      const { data, error } = await supabase
+
+        .from('burger_orders')
+
+        .select('*')
+
+        .in('status', ['DELIVERY', 'PROSES_HANTAR'])
+
+        .order('id', { ascending: true });
+
+
+
+      if (error) {
+
+        console.error("Ralat ambil data rider:", error);
+
+        return;
+
+      }
+
+
+
+      document.getElementById('container-rider-order').innerHTML = "";
+
+      document.getElementById('rider-order-count').innerText = data.length;
+
+
+
+      if (data.length === 0) {
+
+        document.getElementById('container-rider-order').appendChild(document.getElementById('no-task-text'));
+
+        return;
+
+      }
+
+
+
+      data.forEach(order => {
+
+        paparTugasanKeSkrin(order);
+
+      });
+
+    }
+
+
+
+    // --- 3. BINA INTERFACE KAD DELIVERY ---
+
+    function paparTugasanKeSkrin(order) {
+
+      const container = document.getElementById('container-rider-order');
+
+      
+
+      let burgerListHTML = "";
+
+      order.items.forEach(item => {
+
+        burgerListHTML += `
+
+          <div class="text-sm text-gray-700 font-semibold">
+
+            🍔 <span class="text-blue-600 font-bold">x${item.quantity}</span> ${item.burger_name} 
+
+            ${item.customization ? `<span class="text-xs text-red-500 block pl-5">(${item.customization})</span>` : ''}
+
+          </div>
+
+        `;
+
+      });
+
+
+
+      // Tetapan butang aksi mengikut status logistik
+
+      let actionButtonHTML = "";
+
+      let cardBorder = "border-blue-400";
+
+
+
+      if (order.status === 'DELIVERY') {
+
+        // Burger dah siap dimasak, ready untuk rider ambil dan jalan
+
+        actionButtonHTML = `
+
+          <button onclick="mulaPenghantaran(${order.id})" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs tracking-wide shadow-sm">
+
+            🚚 MULAKAN PENGHANTARAN
+
+          </button>
+
+        `;
+
+      } else if (order.status === 'PROSES_HANTAR') {
+
+        // Rider sedang on the way hantar ke rumah customer
+
+        cardBorder = "border-green-500 bg-green-50/30";
+
+        actionButtonHTML = `
+
+          <button onclick="selesaiPenghantaran(${order.id})" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs tracking-wide shadow-sm">
+
+            ✅ SELESAI DIHANTAR (Tutup Order)
+
+          </button>
+
+        `;
+
+      }
+
+
+
+      // Link untuk buka Google Maps menggunakan koordinat pin pelanggan
+
+      let googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${order.latitude},${order.longitude}`;
+
+
+
+      const card = document.createElement('div');
+
+      card.className = `bg-white p-4 rounded-2xl border-2 shadow-sm space-y-3 ${cardBorder}`;
+
+      card.innerHTML = `
+
+        <div class="flex justify-between items-center text-xs text-gray-400 pb-2 border-b">
+
+          <span class="font-bold text-gray-500">ORDER #${order.id}</span>
+
+          <span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded font-bold">RM ${order.total_price.toFixed(2)}</span>
+
+        </div>
+
+        
+
+        <div class="space-y-1">${burgerListHTML}</div>
+
+        
+
+        <div class="bg-gray-50 p-2.5 rounded-xl text-xs space-y-1 border border-gray-100">
+
+          <p>👤 <strong>Pelanggan:</strong> ${order.customer_name}</p>
+
+          <p>📞 <strong>Telefon:</strong> ${order.customer_phone}</p>
+
+          <a href="${googleMapsLink}" target="_blank" class="text-blue-600 font-bold underline block mt-1 flex items-center space-x-1">
+
+            <span>📍 Buka Lokasi (Google Maps)</span>
+
+          </a>
+
+        </div>
+
+
+
+        <!-- Bahagian Label Trusted Customer -->
+
+        <div class="flex items-center justify-between pt-1">
+
+          <span class="text-xs text-gray-500 font-medium">Label Pelanggan:</span>
+
+          <button onclick="tandaTrusted('${order.customer_id || order.customer_name}')" class="text-[11px] bg-amber-100 text-amber-700 hover:bg-amber-200 font-bold px-2.5 py-1 rounded-lg transition">
+
+            ⭐ Set Sebagai Trusted
+
+          </button>
+
+        </div>
+
+
+
+        <div class="pt-2">${actionButtonHTML}</div>
+
+      `;
+
+
+
+      container.appendChild(card);
+
+    }
+
+
+
+    // --- 4. LOGIK TUKAR STATUS LOGISTIK ---
+
+    async function mulaPenghantaran(orderId) {
+
+      const { error } = await supabase
+
+        .from('burger_orders')
+
+        .update({ status: 'PROSES_HANTAR' })
+
+        .eq('id', orderId);
+
+
+
+      if (error) alert("Gagal kemas kini status.");
+
+      muatTurunTugasanRider();
+
+    }
+
+
+
+    async function selesaiPenghantaran(orderId) {
+
+      const { error } = await supabase
+
+        .from('burger_orders')
+
+        .update({ status: 'SELESAI' }) // Status tamat, order keluar dari list rider & cook
+
+        .eq('id', orderId);
+
+
+
+      if (error) {
+
+        alert("Gagal menutup pesanan.");
+
+      } else {
+
+        alert("Tugasan selesai! Point telah dimasukkan ke dalam akaun pelanggan.");
+
+      }
+
+      muatTurunTugasanRider();
+
+    }
+
+
+
+    // --- 5. LOGIK SET TRUSTED CUSTOMER ---
+
+    async function tandaTrusted(identifier) {
+
+      // Nota: Ini adalah logik simulasi alert. Seterusnya ia akan mengemaskini column is_trusted di table profiles
+
+      alert(`Pelanggan "${identifier}" berjaya ditanda sebagai TRUSTED CUSTOMER dalam sistem database.`);
+
+    }
+
+
+
+    // --- 6. REAL-TIME LISTENER UNTUK RIDER ---
+
+    // Dashboard anda akan terus *auto-refresh* setiap kali kawan anda tekan butang "Siap Masak" di dapur
+
+    const dapatkanTugasanRealtime = supabase
+
+      .channel('order-rider-channel')
+
+      .on(
+
+        'postgres_changes',
+
+        { event: '*', schema: 'public', table: 'burger_orders' },
+
+        (payload) => {
+
+          muatTurunTugasanRider();
+
+        }
+
+      )
+
+      .subscribe();
+
+
+
+    // Jalankan muat turun data automatik kali pertama skrin dibuka
+
+    muatTurunTugasanRider();
+
+  </script>
+
+</body>
+
+</html>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+
+<html lang="ms">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Burger Jalanan - Order</title>
+
+  <!-- Tailwind CSS untuk Design Visual -->
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PWA Manifest Link -->
+
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Supabase CDN Link -->
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+</head>
+
+<body class="bg-gray-50 text-gray-800 font-sans antialiased">
+
+
+
+  <!-- Header / Top Bar -->
+
+  <header class="bg-amber-500 text-white p-4 sticky top-0 shadow-md z-50">
+
+    <div class="max-w-md mx-auto flex justify-between items-center">
+
+      <h1 class="text-xl font-bold tracking-wide">🍔 Burger Jalanan</h1>
+
+      <span class="bg-green-600 text-xs px-2 py-1 rounded-full font-semibold animate-pulse">Rider Ready</span>
+
+    </div>
+
+  </header>
+
+
+
+  <!-- Kandungan Utama (Dihadkan saiz maksima seperti skrin telefon) -->
+
+  <main class="max-w-md mx-auto p-4 space-y-6 pb-24">
+
+
+
+    <!-- Profil Pelanggan & Info Point -->
+
+    <section class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex justify-between items-center">
+
+      <div>
+
+        <h2 class="text-xs text-gray-400 uppercase font-bold tracking-wider">Pelanggan</h2>
+
+        <p id="cust-name" class="font-bold text-gray-700">Pelanggan Setia</p>
+
+        <span id="badge-trusted" class="hidden bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">Trusted Customer</span>
+
+      </div>
+
+      <div class="text-right">
+
+        <h2 class="text-xs text-gray-400 uppercase font-bold tracking-wider">Jumlah Point</h2>
+
+        <p id="cust-points" class="text-2xl font-black text-amber-500">0 <span class="text-xs text-gray-500 font-normal">pts</span></p>
+
+        <p id="cust-orders" class="text-[11px] text-gray-400">0x langganan</p>
+
+      </div>
+
+    </section>
+
+
+
+    <!-- Menu Pilihan Burger -->
+
+    <section class="space-y-3">
+
+      <h3 class="font-extrabold text-lg text-gray-700">Pilih Menu</h3>
+
+      
+
+      <!-- Kad Menu 1: Burger Daging -->
+
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex justify-between items-center">
+
+        <div>
+
+          <h4 class="font-bold text-gray-800">Burger Daging Biasa</h4>
+
+          <p class="text-amber-600 font-bold text-sm">RM 4.50</p>
+
+          <input type="text" id="note-daging" placeholder="Contoh: Tak nak bawang..." class="mt-2 text-xs p-1.5 border rounded-lg w-full bg-gray-50 focus:outline-none focus:ring-1 focus:ring-amber-500">
+
+        </div>
+
+        <div class="flex items-center space-x-2">
+
+          <button onclick="kurangKuantiti('qty-daging')" class="bg-gray-200 text-gray-700 font-bold px-2.5 py-1 rounded-lg">-</button>
+
+          <span id="qty-daging" class="font-bold w-4 text-center">0</span>
+
+          <button onclick="tambahKuantiti('qty-daging')" class="bg-amber-500 text-white font-bold px-2.5 py-1 rounded-lg">+</button>
+
+        </div>
+
+      </div>
+
+
+
+      <!-- Kad Menu 2: Burger Ayam -->
+
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex justify-between items-center">
+
+        <div>
+
+          <h4 class="font-bold text-gray-800">Burger Ayam Spesial</h4>
+
+          <p class="text-amber-600 font-bold text-sm">RM 5.50</p>
+
+          <input type="text" id="note-ayam" placeholder="Contoh: Extra mayo..." class="mt-2 text-xs p-1.5 border rounded-lg w-full bg-gray-50 focus:outline-none focus:ring-1 focus:ring-amber-500">
+
+        </div>
+
+        <div class="flex items-center space-x-2">
+
+          <button onclick="kurangKuantiti('qty-ayam')" class="bg-gray-200 text-gray-700 font-bold px-2.5 py-1 rounded-lg">-</button>
+
+          <span id="qty-ayam" class="font-bold w-4 text-center">0</span>
+
+          <button onclick="tambahKuantiti('qty-ayam')" class="bg-amber-500 text-white font-bold px-2.5 py-1 rounded-lg">+</button>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+
+    <!-- Logik Pin Lokasi & Info MAE -->
+
+    <section class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+
+      <h3 class="font-extrabold text-base text-gray-700">Maklumat Penghantaran</h3>
+
+      
+
+      <!-- Butang Dapatkan Lokasi GPS -->
+
+      <button onclick="dapatkanLokasi()" id="btn-location" class="w-full bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium py-2.5 px-4 rounded-xl transition duration-200 flex justify-center items-center space-x-2">
+
+        📍 <span>Pin Lokasi Rumah Saya</span>
+
+      </button>
+
+      <p id="location-status" class="text-xs text-center text-gray-500 italic">Koordinat belum diambil</p>
+
+
+
+      <div class="pt-2 border-t border-dashed">
+
+        <p class="text-xs text-gray-500 font-medium">Kaedah Bayaran: <span class="text-yellow-600 font-bold">MAE Tukar Skrin (Manual)</span></p>
+
+        <p class="text-[11px] text-gray-400">Sila buat bayaran ke akaun MAE kawan selepas menekan butang hantar.</p>
+
+      </div>
+
+    </section>
+
+
+
+  </main>
+
+
+
+  <!-- Sticky Bottom Bar (Rumusan Harga & Butang Order) -->
+
+  <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-xl z-50">
+
+    <div class="max-w-md mx-auto flex justify-between items-center">
+
+      <div>
+
+        <p class="text-xs text-gray-400">Jumlah Bayaran (Point Dapat)</p>
+
+        <p class="text-xl font-black text-gray-800">RM <span id="total-harga">0.00</span> <span class="text-xs font-bold text-green-600">(+<span id="total-point">0</span> pts)</span></p>
+
+      </div>
+
+      <button onclick="hantarPesanan()" class="bg-amber-500 hover:bg-amber-600 text-white font-extrabold py-3 px-6 rounded-xl shadow-md transition duration-200 text-sm">
+
+        Hantar Order 🚀
+
+      </button>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- LOGIK KODING JAVASCRIPT -->
+
+  <script>
+
+    // --- 1. SETUP SUPABASE ---
+
+    // Sila gantikan URL dan KEY ini dengan data sebenar projek Supabase anda
+
+    const SUPABASE_URL = "https://cqgdkxrmgfrfejdkqutd.supabase.co";
+
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZ2RreHJtZ2ZyZmVqZGtxdXRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5MjkwMDMsImV4cCI6MjA5NDUwNTAwM30.3QA_h_4srE72bMyBN8pUrkLdbGgRLLAMw2DiEEEp7Eg";
+
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+
+
+    // Data Kedudukan Koordinat (Pin Location)
+
+    let userLatitude = null;
+
+    let userLongitude = null;
+
+
+
+    // Harga Tetap Burger
+
+    const HARGA_DAGING = 4.50;
+
+    const HARGA_AYAM = 5.50;
+
+
+
+    // --- 2. LOGIK INTERFACE (TAMBAH/KURANG KUANTITI) ---
+
+    function tambahKuantiti(id) {
+
+      let element = document.getElementById(id);
+
+      let nilai = parseInt(element.innerText);
+
+      element.innerText = nilai + 1;
+
+      kiraJumlahKeseluruhan();
+
+    }
+
+
+
+    function kurangKuantiti(id) {
+
+      let element = document.getElementById(id);
+
+      let nilai = parseInt(element.innerText);
+
+      if(nilai > 0) {
+
+        element.innerText = nilai - 1;
+
+        kiraJumlahKeseluruhan();
+
+      }
+
+    }
+
+
+
+    // --- 3. FORMULA MATEMATIK PENGIRAAN HARGA & POINT ---
+
+    function kiraJumlahKeseluruhan() {
+
+      let qtyDaging = parseInt(document.getElementById('qty-daging').innerText);
+
+      let qtyAyam = parseInt(document.getElementById('qty-ayam').innerText);
+
+      
+
+      let total = (qtyDaging * HARGA_DAGING) + (qtyAyam * HARGA_AYAM);
+
+      document.getElementById('total-harga').innerText = total.toFixed(2);
+
+
+
+      // LOGIK UTAMA ANDA: Ambil nombor bulat sahaja (RM5.50 -> 5 point)
+
+      // Menggunakan Math.floor() untuk membuang nilai sen
+
+      let pointDapat = Math.floor(total);
+
+      document.getElementById('total-point').innerText = pointDapat;
+
+    }
+
+
+
+    // --- 4. LOGIK PIN GPS LOKASI ---
+
+    function dapatkanLokasi() {
+
+      const statusText = document.getElementById('location-status');
+
+      const btn = document.getElementById('btn-location');
+
+
+
+      if (!navigator.geolocation) {
+
+        statusText.innerText = "Browser anda tidak menyokong GPS.";
+
+        return;
+
+      }
+
+
+
+      statusText.innerText = "Sedang mencari lokasi anda...";
+
+      
+
+      navigator.geolocation.getCurrentPosition(
+
+        (position) => {
+
+          userLatitude = position.coords.latitude;
+
+          userLongitude = position.coords.longitude;
+
+          statusText.innerText = `📍 Lokasi berjaya di-pin! (${userLatitude.toFixed(4)}, ${userLongitude.toFixed(4)})`;
+
+          statusText.classList.add('text-green-600', 'font-bold');
+
+        },
+
+        (error) => {
+
+          statusText.innerText = "Gagal dapatkan lokasi. Sila benarkan akses GPS.";
+
+        }
+
+      );
+
+    }
+
+
+
+    // --- 5. LOGIK HANTAR DATA KE SUPABASE ---
+
+    async function hantarPesanan() {
+
+      let qtyDaging = parseInt(document.getElementById('qty-daging').innerText);
+
+      let qtyAyam = parseInt(document.getElementById('qty-ayam').innerText);
+
+      let totalHarga = parseFloat(document.getElementById('total-harga').innerText);
+
+      let pointDapat = parseInt(document.getElementById('total-point').innerText);
+
+
+
+      // Alasan keselamatan: Elakkan hantar order kosong
+
+      if (qtyDaging === 0 && qtyAyam === 0) {
+
+        alert("Sila pilih sekurang-kurangnya 1 jenis burger.");
+
+        return;
+
+      }
+
+
+
+      // Alasan logistik: Pastikan rumah dah di-pin
+
+      if (!userLatitude || !userLongitude) {
+
+        alert("Sila pin lokasi rumah anda terlebih dahulu.");
+
+        return;
+
+      }
+
+
+
+      // Menyusun struktur data pesanan mengikut JSON format
+
+      let senaraiPesanan = [];
+
+      if(qtyDaging > 0) {
+
+        senaraiPesanan.push({
+
+          burger_name: "Burger Daging Biasa",
+
+          quantity: qtyDaging,
+
+          customization: document.getElementById('note-daging').value
+
+        });
+
+      }
+
+      if(qtyAyam > 0) {
+
+        senaraiPesanan.push({
+
+          burger_name: "Burger Ayam Spesial",
+
+          quantity: qtyAyam,
+
+          customization: document.getElementById('note-ayam').value
+
+        });
+
+      }
+
+
+
+      // Hantar data ke dalam jadual Supabase yang kita bina semalam ('burger_orders')
+
+      const { data, error } = await supabase
+
+        .from('burger_orders')
+
+        .insert([
+
+          {
+
+            customer_name: "Ahmad (Test)", // Nanti boleh dinamikkan selepas buat fungsi login
+
+            customer_phone: "0123456789",
+
+            items: senaraiPesanan,
+
+            total_price: totalHarga,
+
+            points_earned: pointDapat,
+
+            latitude: userLatitude,
+
+            longitude: userLongitude,
+
+            status: 'BARU'
+
+          }
+
+        ]);
+
+
+
+      if (error) {
+
+        console.error("Ralat Supabase:", error);
+
+        alert("Gagal menghantar pesanan. Sila cuba lagi.");
+
+      } else {
+
+        alert("Pesanan berjaya dihantar! Sila buat pembayaran ke akaun MAE.");
+
+        // Set semula interface ke 0 selepas berjaya order
+
+        document.getElementById('qty-daging').innerText = 0;
+
+        document.getElementById('qty-ayam').innerText = 0;
+
+        document.getElementById('note-daging').value = "";
+
+        document.getElementById('note-ayam').value = "";
+
+        kiraJumlahKeseluruhan();
+
+      }
+
+    }
+
+
+
+    // --- 6. REGISTRATION UNTUK PWA (ADD TO HOME SCREEN) ---
+
+    if ('serviceWorker' in navigator) {
+
+      navigator.serviceWorker.register('/sw.js')
+
+        .then(() => console.log("Service Worker Berjaya Didaftarkan!"))
+
+        .catch((err) => console.log("Gagal daftar Service Worker:", err));
+
+    }
+
+  </script>
+
+</body>
+
+</html>

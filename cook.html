@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+
+<html lang="ms">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Dashboard Tukang Masak - Burger Jalanan</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+</head>
+
+<body class="bg-gray-900 text-gray-100 font-sans antialiased pb-10">
+
+
+
+  <!-- Header Dashboard -->
+
+  <header class="bg-amber-500 text-white p-4 shadow-xl sticky top-0 z-50">
+
+    <div class="max-w-xl mx-auto flex justify-between items-center">
+
+      <h1 class="text-xl font-black tracking-wider">👨‍🍳 DASHBOARD COOK</h1>
+
+      <span id="connection-status" class="bg-green-600 text-[10px] uppercase font-bold px-2 py-1 rounded">Sistem Aktif</span>
+
+    </div>
+
+  </header>
+
+
+
+  <!-- Kawasan Utama Pesanan -->
+
+  <main class="max-w-xl mx-auto p-4 mt-4 space-y-4">
+
+    
+
+    <!-- Butang Pengaktifan Bunyi (Syarat Wajib Pelayar Web Telefon) -->
+
+    <div id="audio-banner" class="bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl text-center">
+
+      <p class="text-xs text-amber-400 font-medium mb-2">Sila tekan butang di bawah sekali bagi membenarkan telefon berbunyi apabila order masuk.</p>
+
+      <button onclick="aktifkanAudio()" id="btn-audio" class="bg-amber-500 text-gray-950 text-xs font-bold px-4 py-2 rounded-lg hover:bg-amber-400">
+
+        🔊 Benarkan Bunyi Alert
+
+      </button>
+
+    </div>
+
+
+
+    <h2 class="text-lg font-bold text-gray-400 flex items-center space-x-2">
+
+      <span>Senarai Pesanan Semasa</span>
+
+      <span id="order-count" class="bg-gray-800 text-xs px-2 py-0.5 rounded-full text-amber-500 font-bold">0</span>
+
+    </h2>
+
+
+
+    <!-- Senarai Order Akan Masuk Di Sini Secara Dinamik -->
+
+    <div id="container-order" class="space-y-4">
+
+      <p id="no-order-text" class="text-sm text-gray-500 italic text-center py-10">Tiada pesanan aktif setakat ini. Sedia menerima order...</p>
+
+    </div>
+
+
+
+  </main>
+
+
+
+  <script>
+
+    // --- 1. SETUP SUPABASE ---
+
+    const SUPABASE_URL = "https://cqgdkxrmgfrfejdkqutd.supabase.co"; 
+
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZ2RreHJtZ2ZyZmVqZGtxdXRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5MjkwMDMsImV4cCI6MjA5NDUwNTAwM30.3QA_h_4srE72bMyBN8pUrkLdbGgRLLAMw2DiEEEp7Eg"; // <-- Masukkan Key Anon anda di sini
+
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+
+
+    let audioContext = null;
+
+    let rentakBunyi = null;
+
+
+
+    // --- 2. LOGIK AKTIFKAN AUDIO CONTEXT ---
+
+    // Pelayar web (Chrome/Safari) sekat bunyi automatik melainkan user ada tekan sekurang-kurangnya 1 butang.
+
+    function aktifkanAudio() {
+
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+      document.getElementById('audio-banner').classList.add('hidden');
+
+      console.log("Sistem audio sedia!");
+
+    }
+
+
+
+    // Fungsi untuk bunyikan alert bip berterusan (Web Audio API - tak perlukan fail .mp3)
+
+    function bunyikanAlert() {
+
+      if (!audioContext) return;
+
+
+
+      // Buat bunyi Bip digital berulang-ulang
+
+      rentakBunyi = setInterval(() => {
+
+        let osc = audioContext.createOscillator();
+
+        let gain = audioContext.createGain();
+
+        osc.connect(gain);
+
+        gain.connect(audioContext.destination);
+
+        
+
+        osc.type = 'sine';
+
+        osc.frequency.setValueAtTime(880, audioContext.currentTime); // Nada tinggi (A5)
+
+        gain.gain.setValueAtTime(0.5, audioContext.currentTime);
+
+        
+
+        osc.start();
+
+        osc.stop(audioContext.currentTime + 0.15); // Bunyi pendek 0.15 saat
+
+      }, 400); // Berbunyi setiap 0.4 saat
+
+    }
+
+
+
+    function hentikanAlert() {
+
+      if (rentakBunyi) {
+
+        clearInterval(rentakBunyi);
+
+        rentakBunyi = null;
+
+      }
+
+    }
+
+
+
+    // --- 3. AMBIL DATA PESANAN DARI DATABASE ---
+
+    async function muatTurunOrderSemasa() {
+
+      // Ambil order yang berstatus 'BARU' atau 'DIMASAK' sahaja
+
+      const { data, error } = await supabase
+
+        .from('burger_orders')
+
+        .select('*')
+
+        .in('status', ['BARU', 'DIMASAK'])
+
+        .order('id', { ascending: true });
+
+
+
+      if (error) {
+
+        console.error("Ralat ambil data:", error);
+
+        return;
+
+      }
+
+
+
+      document.getElementById('container-order').innerHTML = "";
+
+      document.getElementById('order-count').innerText = data.length;
+
+
+
+      if (data.length === 0) {
+
+        document.getElementById('container-order').appendChild(document.getElementById('no-order-text'));
+
+        return;
+
+      }
+
+
+
+      data.forEach(order => {
+
+        paparOrderKeSkrin(order);
+
+      });
+
+    }
+
+
+
+    // --- 4. BINA KAD INTERFACE ORDER ---
+
+    function paparOrderKeSkrin(order) {
+
+      const container = document.getElementById('container-order');
+
+      
+
+      // Pecahkan senarai burger dalam format tulisan kemas
+
+      let burgerListHTML = "";
+
+      order.items.forEach(item => {
+
+        burgerListHTML += `
+
+          <div class="border-b border-gray-700/50 py-2 last:border-0">
+
+            <div class="flex justify-between font-bold text-base">
+
+              <span class="text-amber-400">x${item.quantity} ${item.burger_name}</span>
+
+            </div>
+
+            ${item.customization ? `<p class="text-xs text-red-400 font-medium mt-1">⚠️ Nota: "${item.customization}"</p>` : ''}
+
+          </div>
+
+        `;
+
+      });
+
+
+
+      // Set warna kad mengikut status semasa
+
+      let statusColor = "border-amber-500 bg-gray-800";
+
+      let actionButtonHTML = "";
+
+
+
+      if (order.status === 'BARU') {
+
+        statusColor = "border-red-500 bg-gray-800 animate-pulse-slow";
+
+        actionButtonHTML = `
+
+          <button onclick="terimaOrder(${order.id})" class="w-full bg-red-600 hover:bg-red-500 text-white font-extrabold py-3 px-4 rounded-xl text-sm tracking-wide shadow-md">
+
+            TERIMA & MASAK 🍳
+
+          </button>
+
+        `;
+
+      } else if (order.status === 'DIMASAK') {
+
+        statusColor = "border-blue-500 bg-gray-800";
+
+        actionButtonHTML = `
+
+          <button onclick="siapMasak(${order.id})" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold py-3 px-4 rounded-xl text-sm tracking-wide shadow-md">
+
+            SIAP MASAK (Panggil Rider) ✅
+
+          </button>
+
+        `;
+
+      }
+
+
+
+      const orderCard = document.createElement('div');
+
+      orderCard.className = `p-4 rounded-2xl border-2 shadow-lg space-y-3 ${statusColor}`;
+
+      orderCard.innerHTML = `
+
+        <div class="flex justify-between items-center text-xs text-gray-400 pb-2 border-b border-gray-700">
+
+          <span>ORDER #${order.id}</span>
+
+          <span class="font-bold text-gray-300">Nama: ${order.customer_name}</span>
+
+        </div>
+
+        <div class="space-y-1">${burgerListHTML}</div>
+
+        <div class="pt-2">${actionButtonHTML}</div>
+
+      `;
+
+
+
+      container.appendChild(orderCard);
+
+    }
+
+
+
+    // --- 5. LOGIK TUKAR STATUS ORDER ---
+
+    async function terimaOrder(orderId) {
+
+      hentikanAlert(); // Matikan bunyi serta-merta bila kawan tekan terima
+
+      const { error } = await supabase
+
+        .from('burger_orders')
+
+        .update({ status: 'DIMASAK' })
+
+        .eq('id', orderId);
+
+
+
+      if (error) alert("Gagal terima order.");
+
+      muatTurunOrderSemasa();
+
+    }
+
+
+
+    async function siapMasak(orderId) {
+
+      const { error } = await supabase
+
+        .from('burger_orders')
+
+        .update({ status: 'DELIVERY' }) // Bertukar status untuk dibaca oleh dashboard rider (anda)
+
+        .eq('id', orderId);
+
+
+
+      if (error) alert("Gagal kemas kini status.");
+
+      muatTurunOrderSemasa();
+
+    }
+
+
+
+    // --- 6. MENDENGAR ORDER BARU SECARA REAL-TIME ---
+
+    // Sistem automatik panggil fungsi ini sekiranya ada baris baru masuk dalam jadual database
+
+    const dapatkanOrderRealtime = supabase
+
+      .channel('order-cook-channel')
+
+      .on(
+
+        'postgres_changes',
+
+        { event: '*', schema: 'public', table: 'burger_orders' },
+
+        (payload) => {
+
+          console.log('Perubahan dikesan dalam database:', payload);
+
+          
+
+          // Jika ada order baru masuk (INSERT), bunyikan alert nyaring
+
+          if (payload.eventType === 'INSERT') {
+
+            bunyikanAlert();
+
+          }
+
+          
+
+          // Kemas kini paparan skrin terus
+
+          muatTurunOrderSemasa();
+
+        }
+
+      )
+
+      .subscribe();
+
+
+
+    // Jalankan muat turun data automatik kali pertama skrin dibuka
+
+    muatTurunOrderSemasa();
+
+  </script>
+
+</body>
+
+</html>
